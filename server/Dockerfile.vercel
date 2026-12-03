@@ -1,0 +1,23 @@
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY SupportTicketTracker.Api.csproj ./
+RUN dotnet restore SupportTicketTracker.Api.csproj
+
+COPY . ./
+RUN dotnet publish SupportTicketTracker.Api.csproj -c Release --no-restore -o /publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+
+COPY --from=build /publish/ ./
+
+ENV ASPNETCORE_URLS=http://0.0.0.0:8080
+ENV PORT=8080
+
+EXPOSE 8080
+
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "SupportTicketTracker.Api.dll"]
