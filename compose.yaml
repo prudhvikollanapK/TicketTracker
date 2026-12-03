@@ -1,0 +1,62 @@
+name: support-ticket-tracker
+
+x-api-environment: &api-environment
+  ConnectionStrings__Tickets: "Server=db,1433;Database=SupportTicketTracker;User Id=sa;Encrypt=True;TrustServerCertificate=True"
+  SqlServer__Password: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD"
+          /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -l 3 -b
+          -Q 'SELECT 1' > /dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-api
+    pull_policy: never
+    command: ["--migrate"]
+    environment: *api-environment
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./server
+    image: ${COMPOSE_PROJECT_NAME}-api
+    environment:
+      <<: *api-environment
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: ./client
+    ports:
+      - "127.0.0.1:${TRACKER_PORT:-8080}:80"
+    depends_on:
+      - api
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/api/tickets/summary]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  sql-data:

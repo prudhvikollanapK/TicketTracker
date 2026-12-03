@@ -1,14 +1,21 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using SupportTicketTracker.Api.Data;
 using SupportTicketTracker.Api.Tickets;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrateOnly = args is ["--migrate"];
+var builder = WebApplication.CreateBuilder(migrateOnly ? [] : args);
 
 var connectionString = builder.Configuration.GetConnectionString("Tickets")
     ?? throw new InvalidOperationException("Configure the ConnectionStrings:Tickets setting.");
+
+if (builder.Configuration["SqlServer:Password"] is { } password)
+{
+    connectionString = new SqlConnectionStringBuilder(connectionString) { Password = password }.ConnectionString;
+}
 
 builder.Services.AddDbContext<TicketDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddProblemDetails();
@@ -28,6 +35,13 @@ builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiIn
 }));
 
 var app = builder.Build();
+
+if (migrateOnly)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<TicketDbContext>().Database.MigrateAsync();
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
