@@ -50,3 +50,9 @@ public sealed record TicketResponse(
 
 public sealed record TicketPageResponse(
     IReadOnlyList<TicketResponse> Items, int Page, int PageSize, int TotalCount);
+
+public sealed record TicketSummaryResponse(TicketStatusCounts ByStatus, TicketPriorityCounts ByPriority);
+
+public sealed record TicketStatusCounts(int Open, int InProgress, int Closed);
+
+public sealed record TicketPriorityCounts(int Low, int Medium, int High);

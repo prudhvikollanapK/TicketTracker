@@ -55,6 +55,26 @@ public sealed class TicketsController(TicketDbContext db) : ControllerBase
             tickets.Select(TicketResponse.FromTicket).ToArray(), page, pageSize, totalCount);
     }
 
+    [HttpGet("summary")]
+    [ProducesResponseType<TicketSummaryResponse>(StatusCodes.Status200OK)]
+    public async Task<TicketSummaryResponse> Summary(CancellationToken cancellationToken)
+    {
+        var summary = await db.Tickets
+            .GroupBy(_ => 1)
+            .Select(tickets => new TicketSummaryResponse(
+                new TicketStatusCounts(
+                    tickets.Count(ticket => ticket.Status == TicketStatus.Open),
+                    tickets.Count(ticket => ticket.Status == TicketStatus.InProgress),
+                    tickets.Count(ticket => ticket.Status == TicketStatus.Closed)),
+                new TicketPriorityCounts(
+                    tickets.Count(ticket => ticket.Priority == TicketPriority.Low),
+                    tickets.Count(ticket => ticket.Priority == TicketPriority.Medium),
+                    tickets.Count(ticket => ticket.Priority == TicketPriority.High))))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return summary ?? new TicketSummaryResponse(new(0, 0, 0), new(0, 0, 0));
+    }
+
     [HttpGet("{id:int}")]
     [ProducesResponseType<TicketResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
