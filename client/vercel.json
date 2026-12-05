@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://ticket-tracker-server.vercel.app/api/:path*"
+      "destination": "https://ticket-tracker-api-prudhvi-hhckhwc6ahbxaqfg.centralindia-01.azurewebsites.net/api/:path*"
     }
   ]
 }
