@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SupportTicketTracker.Api.Data;
 using Xunit;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace SupportTicketTracker.Tests;
 
@@ -20,17 +21,44 @@ public sealed class TicketApiTests : IDisposable
     private readonly WebApplicationFactory<Program> factory = new();
     private readonly HttpClient client;
 
+    // public TicketApiTests()
+    // {
+    //     connection.Open();
+    //     var testApp = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+    //     {
+    //         services.RemoveAll<DbContextOptions<TicketDbContext>>();
+    //         services.AddDbContext<TicketDbContext>(options => options.UseSqlite(connection));
+    //     }));
+
+    //     using var scope = testApp.Services.CreateScope();
+    //     scope.ServiceProvider.GetRequiredService<TicketDbContext>().Database.EnsureCreated();
+    //     client = testApp.CreateClient();
+    // }
+
     public TicketApiTests()
     {
         connection.Open();
-        var testApp = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<DbContextOptions<TicketDbContext>>();
-            services.AddDbContext<TicketDbContext>(options => options.UseSqlite(connection));
-        }));
+
+        var testApp = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                // Remove existing SQL Server registrations
+                services.RemoveAll<TicketDbContext>();
+                services.RemoveAll<DbContextOptions<TicketDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<TicketDbContext>>();
+
+                // Register SQLite for integration tests
+                services.AddDbContext<TicketDbContext>(options =>
+                    options.UseSqlite(connection));
+            }));
 
         using var scope = testApp.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<TicketDbContext>().Database.EnsureCreated();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<TicketDbContext>();
+
+        dbContext.Database.EnsureCreated();
+
         client = testApp.CreateClient();
     }
 
